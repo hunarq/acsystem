@@ -1,22 +1,21 @@
+# Stage 1: Use standard glibc-based image for reliable Maven DNS resolution
+FROM maven:3.9.9-eclipse-temurin-21 AS builder
 
-# Start with a base image containing Java runtime
-FROM openjdk:8-jdk-alpine
+WORKDIR /build
+COPY pom.xml .
+RUN mvn dependency:go-offline -B
 
-# Add Maintainer Info
-LABEL maintainer="hunarq@gmail.com"
+COPY src ./src
+RUN mvn clean package -DskipTests -B
 
-# Add a volume pointing to /tmp
-VOLUME /tmp
+# Stage 2: Lightweight Alpine runtime
+FROM eclipse-temurin:21-jre-alpine
 
-# Make port 8080 available to the world outside this container
+WORKDIR /app
+RUN addgroup -S spring && adduser -S spring -G spring
+USER spring:spring
+
+COPY --from=builder /build/target/acsystem-0.0.1-SNAPSHOT.jar app.jar
+
 EXPOSE 8080
-
-# The application's jar file
-ARG JAR_FILE=target/acsystem-0.0.1-SNAPSHOT.jar
-
-# Add the application's jar to the container
-ADD ${JAR_FILE} acsystem.jar
-
-# Run the jar file 
-ENTRYPOINT ["java","-Djava.security.egd=file:/dev/./urandom","-jar","/acsystem.jar"]
-
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

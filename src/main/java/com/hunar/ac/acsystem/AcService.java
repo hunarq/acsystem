@@ -1,48 +1,36 @@
 package com.hunar.ac.acsystem;
 
-import java.util.LinkedList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.PriorityBlockingQueue;
 
 import org.springframework.stereotype.Service;
 
 import com.hunar.ac.acsystem.model.Aircraft;
-import com.hunar.ac.acsystem.model.AircraftSize;
-import com.hunar.ac.acsystem.model.AircraftType;
 
 @Service
 public class AcService {
-	
-	//@Autowired
-    //private MuscleCarDao muscleCarDao;
-	
-	private LinkedList<Aircraft> list = AcsystemApplication.list;
 
-	public AcService() {
-		
-	}
-	
-	public void addAircraft(Aircraft aircraft) {
-		
-	    int prior = aircraft.getPriority();
-		int i = 0;
+    // Orders highest priority first; FIFO tie-breaking can be added if needed
+    private final PriorityBlockingQueue<Aircraft> queue = new PriorityBlockingQueue<>(
+            16,
+            Comparator.comparingInt(Aircraft::getPriority).reversed()
+    );
 
-		for (Aircraft ac: list) {
-			if ( prior > ac.getPriority()  ) {
-				list.add(i, aircraft);
-				return;
-			}
-			i++;
-		}
-		
-		list.add(aircraft);
-	}
+    public void addAircraft(Aircraft aircraft) {
+        Objects.requireNonNull(aircraft, "aircraft must not be null");
+        queue.offer(aircraft);
+    }
 
-	public List<Aircraft> listAircraft() {
-		return this.list;
-	}
-	
-	public void deleteAircraft() {
-		if (!list.isEmpty())
-			list.removeFirst();
-	}
+    public List<Aircraft> listAircraft() {
+        return queue.stream()
+                .sorted(Comparator.comparingInt(Aircraft::getPriority).reversed())
+                .toList();
+    }
+
+    public Optional<Aircraft> deleteAircraft() {
+        return Optional.ofNullable(queue.poll());
+    }
 }
